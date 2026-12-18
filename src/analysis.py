@@ -1,14 +1,8 @@
-"""Анализ продаж видеоигр: расчёты, NumPy и графики."""
+"""Анализ метеоритов: расчёты по CSV, NumPy и графики."""
 
 import sys
 
-import matplotlib
-import numpy as np
-
-matplotlib.use("Agg")  # Сохраняем графики в файлы без открытия окна.
-import matplotlib.pyplot as plt
-
-from load_data import BASE_DIR, DATA_PATH, load_games
+from load_data import BASE_DIR, DATA_PATH, load_meteorites
 
 # Чтобы русский текст правильно выводился в консоли Windows.
 if hasattr(sys.stdout, "reconfigure"):
@@ -17,6 +11,11 @@ if hasattr(sys.stdout, "reconfigure"):
 RESULTS_DIR = BASE_DIR / "results"
 CHARTS_DIR = BASE_DIR / "charts"
 
+# Период для разбивки по годам: в эти годы укладывается почти 98% записей
+# с известным годом (ранние века и опечатка 2101 года не показываем).
+YEAR_START = 1900
+YEAR_END = 2013
+
 
 def format_number(value, digits=2):
     """Форматирует число: 1234.5 -> '1 234,50'."""
@@ -24,23 +23,34 @@ def format_number(value, digits=2):
     return text.replace(",", " ").replace(".", ",")
 
 
-def count_rows(games):
+def count_rows(meteorites):
     """Сколько строк прочитано из файла."""
-    return len(games)
+    return len(meteorites)
 
 
-def total_sales(games, column="global_sales"):
-    """Сумма продаж по выбранному столбцу."""
-    return sum(game[column] for game in games)
+def total_mass(meteorites):
+    """Общая масса всех метеоритов в граммах (строки без массы пропускаем)."""
+    return sum(m["mass"] for m in meteorites if m["mass"] is not None)
 
 
-def sales_by_category(games, key, value_column="global_sales"):
-    """Сумма продаж по категориям (жанры, платформы и т. п.)."""
+def mass_by_category(meteorites, key):
+    """Суммарная масса по категориям (например, по классам метеоритов)."""
     totals = {}
-    for game in games:
-        category = game[key]
-        totals[category] = totals.get(category, 0.0) + game[value_column]
+    for meteorite in meteorites:
+        if meteorite["mass"] is None:
+            continue
+        category = meteorite[key]
+        totals[category] = totals.get(category, 0.0) + meteorite["mass"]
     return totals
+
+
+def count_by_category(meteorites, key):
+    """Число метеоритов по категориям."""
+    counts = {}
+    for meteorite in meteorites:
+        category = meteorite[key]
+        counts[category] = counts.get(category, 0) + 1
+    return counts
 
 
 def top_category(totals):
@@ -48,157 +58,97 @@ def top_category(totals):
     return max(totals, key=totals.get)
 
 
-def sales_by_year(games):
-    """Сумма мировых продаж по годам (строки без года пропускаются)."""
-    totals = {}
-    for game in games:
-        year = game["year"]
-        if year is None:
+def counts_by_year(meteorites, start_year=YEAR_START, end_year=YEAR_END):
+    """Число метеоритов по годам за выбранный период."""
+    counts = {}
+    for meteorite in meteorites:
+        year = meteorite["year"]
+        if year is None or year < start_year or year > end_year:
             continue
-        totals[year] = totals.get(year, 0.0) + game["global_sales"]
-    return dict(sorted(totals.items()))
+        counts[year] = counts.get(year, 0) + 1
+    return dict(sorted(counts.items()))
 
 
-def sales_outside_na(game):
-    """Продажи за пределами Северной Америки: Global_Sales - NA_Sales."""
-    return game["global_sales"] - game["na_sales"]
+def group_stats(meteorites, key, value):
+    """Число записей, общая и средняя масса для одной группы."""
+    rows = [m for m in meteorites if m[key] == value]
+    masses = [m["mass"] for m in rows if m["mass"] is not None]
+    return {
+        "rows": len(rows),
+        "total_mass": sum(masses),
+        "average_mass": sum(masses) / len(masses),
+    }
 
 
-def average_outside_na(games):
-    """Средние продажи вне Северной Америки на одну игру."""
-    return sum(sales_outside_na(game) for game in games) / len(games)
+def mass_kg(meteorite):
+    """Вычисляемое поле: масса в килограммах (в CSV масса в граммах)."""
+    return meteorite["mass"] / 1000
 
 
-def numpy_part(games):
-    """Небольшой блок с NumPy: массив продаж и таблица из двух столбцов."""
-    values = np.array([game["global_sales"] for game in games])
-
-    print("\n--- NumPy ---")
-    print("Форма массива:", values.shape)
-    print("Среднее и максимум:", round(values.mean(), 3), values.max())
-
-    above_average = values[values > values.mean()]
-    print("Значений выше среднего:", len(above_average))
-
-    # Таблица из двух числовых столбцов: продажи в Северной Америке и Европе.
-    table = np.array([[game["na_sales"], game["eu_sales"]] for game in games])
-    print("Форма таблицы:", table.shape)
-    print("Первые три строки и два столбца:")
-    print(table[:3, :2])
+def average_mass_kg(meteorites):
+    """Средняя масса одного метеорита в килограммах."""
+    values = [mass_kg(m) for m in meteorites if m["mass"] is not None]
+    return sum(values) / len(values)
 
 
-def plot_sales_by_year(games, charts_dir):
-    """Линейный график: мировые продажи по годам."""
-    by_year = sales_by_year(games)
-    years = list(by_year.keys())
-    values = list(by_year.values())
-
-    fig, ax = plt.subplots(figsize=(10, 5))
-    ax.plot(years, values, marker="o", markersize=4, linewidth=1.5)
-    ax.set_title("Мировые продажи видеоигр по годам")
-    ax.set_xlabel("Год")
-    ax.set_ylabel("Продажи, млн копий")
-    fig.savefig(charts_dir / "sales_by_year.png", dpi=160, bbox_inches="tight")
-    plt.close(fig)
-
-
-def plot_sales_by_genre(games, charts_dir):
-    """Столбчатая диаграмма: мировые продажи по жанрам."""
-    by_genre = sales_by_category(games, "genre")
-    items = sorted(by_genre.items(), key=lambda item: item[1], reverse=True)
-    genres = [item[0] for item in items]
-    values = [item[1] for item in items]
-
-    fig, ax = plt.subplots(figsize=(10, 5))
-    ax.bar(genres, values)
-    ax.set_title("Мировые продажи по жанрам")
-    ax.set_xlabel("Жанр")
-    ax.set_ylabel("Продажи, млн копий")
-    ax.set_ylim(bottom=0)  # Ось с числами начинается с нуля.
-    plt.setp(ax.get_xticklabels(), rotation=45, ha="right")
-    fig.savefig(charts_dir / "sales_by_genre.png", dpi=160, bbox_inches="tight")
-    plt.close(fig)
-
-
-def plot_sales_histogram(games, charts_dir):
-    """Гистограмма: распределение мировых продаж игр."""
-    values = np.array([game["global_sales"] for game in games])
-    # 62 игры с продажами больше 10 млн копий не помещаем на график,
-    # чтобы была видна форма распределения основной части игр.
-    shown = values[values <= 10]
-
-    fig, ax = plt.subplots(figsize=(10, 5))
-    ax.hist(shown, bins=30, edgecolor="white")
-    ax.set_title("Распределение мировых продаж (игры до 10 млн копий)")
-    ax.set_xlabel("Мировые продажи, млн копий")
-    ax.set_ylabel("Число игр")
-    fig.savefig(charts_dir / "sales_histogram.png", dpi=160, bbox_inches="tight")
-    plt.close(fig)
-
-
-def plot_na_vs_eu(games, charts_dir):
-    """Диаграмма рассеяния: продажи в Северной Америке и Европе."""
-    na = [game["na_sales"] for game in games]
-    eu = [game["eu_sales"] for game in games]
-
-    fig, ax = plt.subplots(figsize=(8, 6))
-    ax.scatter(na, eu, alpha=0.3, s=12)
-    ax.set_title("Продажи игр в Северной Америке и Европе")
-    ax.set_xlabel("Северная Америка, млн копий")
-    ax.set_ylabel("Европа, млн копий")
-    fig.savefig(charts_dir / "na_vs_eu.png", dpi=160, bbox_inches="tight")
-    plt.close(fig)
-
-
-def build_answers(games):
+def build_answers(meteorites):
     """Считает основные показатели и собирает текст для answers.txt."""
-    rows_count = count_rows(games)
-    total = total_sales(games)
-    by_genre = sales_by_category(games, "genre")
-    best_genre = top_category(by_genre)
-    by_year = sales_by_year(games)
+    rows_count = count_rows(meteorites)
+    total = total_mass(meteorites)
+
+    by_class_mass = mass_by_category(meteorites, "class")
+    best_class_mass = top_category(by_class_mass)
+
+    by_class_count = count_by_category(meteorites, "class")
+    best_class_count = top_category(by_class_count)
+
+    by_year = counts_by_year(meteorites)
     best_year = max(by_year, key=by_year.get)
+
+    fell = group_stats(meteorites, "fall", "Fell")
+    found = group_stats(meteorites, "fall", "Found")
 
     lines = [
         f"Строк в файле: {rows_count}",
-        f"Общие продажи: {format_number(total)} млн копий",
-        f"Жанр с наибольшими продажами: {best_genre} — {format_number(by_genre[best_genre])} млн копий",
-        "Продажи по годам:",
+        f"Общая масса метеоритов: {format_number(total)} г ({format_number(total / 1_000_000)} т)",
+        f"Класс с наибольшей суммарной массой: {best_class_mass} — "
+        f"{format_number(by_class_mass[best_class_mass])} г",
+        f"Самый частый класс: {best_class_count} — "
+        f"{format_number(by_class_count[best_class_count], 0)} метеоритов",
+        f"Число метеоритов по годам ({YEAR_START}–{YEAR_END}):",
     ]
-    for year, value in by_year.items():
+    for year, count in by_year.items():
         mark = " (максимум)" if year == best_year else ""
-        lines.append(f"  {year}: {format_number(value)} млн копий{mark}")
+        lines.append(f"  {year}: {format_number(count, 0)}{mark}")
 
-    # Сравнение двух групп: жанры Action и Sports.
-    action = by_genre["Action"]
-    sports = by_genre["Sports"]
+    # Сравнение двух групп: упавшие (Fell) и найденные (Found) метеориты.
+    lines.append("Сравнение групп:")
     lines.append(
-        f"Сравнение жанров: Action — {format_number(action)} млн копий, "
-        f"Sports — {format_number(sports)} млн копий"
+        f"  Fell: {format_number(fell['rows'], 0)} метеоритов, "
+        f"общая масса {format_number(fell['total_mass'])} г, "
+        f"средняя масса {format_number(fell['average_mass'])} г"
+    )
+    lines.append(
+        f"  Found: {format_number(found['rows'], 0)} метеоритов, "
+        f"общая масса {format_number(found['total_mass'])} г, "
+        f"средняя масса {format_number(found['average_mass'])} г"
     )
 
-    # Число, которого нет в CSV: продажи вне Северной Америки.
+    # Вычисляемое поле, которого нет в CSV: масса в килограммах.
     lines.append(
-        f"Средние продажи вне Северной Америки: {format_number(average_outside_na(games))} млн копий на игру"
+        f"Средняя масса метеорита в килограммах (mass / 1000): "
+        f"{format_number(average_mass_kg(meteorites))} кг"
     )
     return "\n".join(lines) + "\n"
 
 
 def main():
-    games = load_games(DATA_PATH)
+    meteorites = load_meteorites(DATA_PATH)
     RESULTS_DIR.mkdir(exist_ok=True)
 
-    text = build_answers(games)
+    text = build_answers(meteorites)
     print(text, end="")
     (RESULTS_DIR / "answers.txt").write_text(text, encoding="utf-8")
-
-    numpy_part(games)
-
-    CHARTS_DIR.mkdir(exist_ok=True)
-    plot_sales_by_year(games, CHARTS_DIR)
-    plot_sales_by_genre(games, CHARTS_DIR)
-    plot_sales_histogram(games, CHARTS_DIR)
-    plot_na_vs_eu(games, CHARTS_DIR)
 
 
 if __name__ == "__main__":
