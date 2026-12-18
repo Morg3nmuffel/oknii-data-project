@@ -2,7 +2,11 @@
 
 import sys
 
+import matplotlib
 import numpy as np
+
+matplotlib.use("Agg")  # Сохраняем графики в файлы без открытия окна.
+import matplotlib.pyplot as plt
 
 from load_data import BASE_DIR, DATA_PATH, load_meteorites
 
@@ -93,6 +97,81 @@ def average_mass_kg(meteorites):
     return sum(values) / len(values)
 
 
+def plot_by_year(meteorites, charts_dir):
+    """Линейный график: число метеоритов по годам (1900–2013)."""
+    counts = counts_by_year(meteorites)
+    years = list(counts.keys())
+    values = list(counts.values())
+
+    fig, ax = plt.subplots(figsize=(10, 5))
+    ax.plot(years, values, marker="o", markersize=3, linewidth=1.5)
+    ax.set_title("Число метеоритов по годам (1900–2013)")
+    ax.set_xlabel("Год")
+    ax.set_ylabel("Число метеоритов")
+    fig.savefig(charts_dir / "meteorites_by_year.png", dpi=160, bbox_inches="tight")
+    plt.close(fig)
+
+
+def plot_mass_by_class(meteorites, charts_dir):
+    """Столбчатая диаграмма: суммарная масса по классам (топ-10)."""
+    by_class = mass_by_category(meteorites, "class")
+    items = sorted(by_class.items(), key=lambda item: item[1], reverse=True)[:10]
+    classes = [item[0] for item in items]
+    # Граммы переводим в тонны, чтобы числа на оси были удобнее.
+    tons = [item[1] / 1_000_000 for item in items]
+
+    fig, ax = plt.subplots(figsize=(10, 5))
+    ax.bar(classes, tons)
+    ax.set_title("Суммарная масса метеоритов по классам (топ-10)")
+    ax.set_xlabel("Класс метеорита")
+    ax.set_ylabel("Суммарная масса, т")
+    ax.set_ylim(bottom=0)  # Ось с числами начинается с нуля.
+    plt.setp(ax.get_xticklabels(), rotation=45, ha="right")
+    fig.savefig(charts_dir / "mass_by_class.png", dpi=160, bbox_inches="tight")
+    plt.close(fig)
+
+
+def plot_mass_histogram(meteorites, charts_dir):
+    """Гистограмма: распределение массы метеоритов."""
+    values = np.array([m["mass"] for m in meteorites if m["mass"] is not None])
+    # 4 823 метеорита тяжелее 1 кг не помещаем на график,
+    # чтобы была видна форма распределения основной части.
+    shown = values[values <= 1000]
+
+    fig, ax = plt.subplots(figsize=(10, 5))
+    ax.hist(shown, bins=40, edgecolor="white")
+    ax.set_title("Распределение массы метеоритов (до 1000 г)")
+    ax.set_xlabel("Масса, г")
+    ax.set_ylabel("Число метеоритов")
+    fig.savefig(charts_dir / "mass_histogram.png", dpi=160, bbox_inches="tight")
+    plt.close(fig)
+
+
+def plot_lat_long_scatter(meteorites, charts_dir):
+    """Диаграмма рассеяния: широта и долгота мест обнаружения."""
+    points = []
+    for m in meteorites:
+        lat, lon = m["lat"], m["long"]
+        if lat is None or lon is None:
+            continue
+        if lat == 0 and lon == 0:
+            continue  # Нулевые координаты — фактически пропуск.
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            continue  # Одна запись с долготой 354 градуса — явная ошибка.
+        points.append((lon, lat))
+
+    longitudes = [p[0] for p in points]
+    latitudes = [p[1] for p in points]
+
+    fig, ax = plt.subplots(figsize=(10, 5))
+    ax.scatter(longitudes, latitudes, alpha=0.25, s=8)
+    ax.set_title("Координаты мест обнаружения метеоритов")
+    ax.set_xlabel("Долгота, градусы")
+    ax.set_ylabel("Широта, градусы")
+    fig.savefig(charts_dir / "lat_long_scatter.png", dpi=160, bbox_inches="tight")
+    plt.close(fig)
+
+
 def numpy_part(meteorites):
     """Блок NumPy: массив масс, маска выше среднего и таблица из двух столбцов."""
     values = np.array([m["mass"] for m in meteorites if m["mass"] is not None])
@@ -175,6 +254,12 @@ def main():
     (RESULTS_DIR / "answers.txt").write_text(text, encoding="utf-8")
 
     numpy_part(meteorites)
+
+    CHARTS_DIR.mkdir(exist_ok=True)
+    plot_by_year(meteorites, CHARTS_DIR)
+    plot_mass_by_class(meteorites, CHARTS_DIR)
+    plot_mass_histogram(meteorites, CHARTS_DIR)
+    plot_lat_long_scatter(meteorites, CHARTS_DIR)
 
 
 if __name__ == "__main__":
