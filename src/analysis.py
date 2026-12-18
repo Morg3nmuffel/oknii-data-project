@@ -2,6 +2,8 @@
 
 import sys
 
+import numpy as np
+
 from load_data import BASE_DIR, DATA_PATH, load_meteorites
 
 # Чтобы русский текст правильно выводился в консоли Windows.
@@ -91,6 +93,28 @@ def average_mass_kg(meteorites):
     return sum(values) / len(values)
 
 
+def numpy_part(meteorites):
+    """Блок NumPy: массив масс, маска выше среднего и таблица из двух столбцов."""
+    values = np.array([m["mass"] for m in meteorites if m["mass"] is not None])
+
+    print("\n--- NumPy ---")
+    print("Форма массива:", values.shape)
+    print("Среднее и максимум:", round(values.mean(), 2), values.max())
+
+    above_average = values[values > values.mean()]
+    print("Значений выше среднего:", len(above_average))
+
+    # Таблица из двух числовых столбцов: масса (г) и год.
+    table = np.array([
+        [m["mass"], m["year"]]
+        for m in meteorites
+        if m["mass"] is not None and m["year"] is not None
+    ])
+    print("Форма таблицы:", table.shape)
+    print("Первые три строки и два столбца:")
+    print(table[:3, :2])
+
+
 def build_answers(meteorites):
     """Считает основные показатели и собирает текст для answers.txt."""
     rows_count = count_rows(meteorites)
@@ -149,6 +173,8 @@ def main():
     text = build_answers(meteorites)
     print(text, end="")
     (RESULTS_DIR / "answers.txt").write_text(text, encoding="utf-8")
+
+    numpy_part(meteorites)
 
 
 if __name__ == "__main__":
