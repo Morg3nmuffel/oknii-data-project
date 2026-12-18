@@ -41,18 +41,35 @@ def top_category(totals):
     return max(totals, key=totals.get)
 
 
+def sales_by_year(games):
+    """Сумма мировых продаж по годам (строки без года пропускаются)."""
+    totals = {}
+    for game in games:
+        year = game["year"]
+        if year is None:
+            continue
+        totals[year] = totals.get(year, 0.0) + game["global_sales"]
+    return dict(sorted(totals.items()))
+
+
 def build_answers(games):
     """Считает основные показатели и собирает текст для answers.txt."""
     rows_count = count_rows(games)
     total = total_sales(games)
     by_genre = sales_by_category(games, "genre")
     best_genre = top_category(by_genre)
+    by_year = sales_by_year(games)
+    best_year = max(by_year, key=by_year.get)
 
     lines = [
         f"Строк в файле: {rows_count}",
         f"Общие продажи: {format_number(total)} млн копий",
         f"Жанр с наибольшими продажами: {best_genre} — {format_number(by_genre[best_genre])} млн копий",
+        "Продажи по годам:",
     ]
+    for year, value in by_year.items():
+        mark = " (максимум)" if year == best_year else ""
+        lines.append(f"  {year}: {format_number(value)} млн копий{mark}")
     return "\n".join(lines) + "\n"
 
 
