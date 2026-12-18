@@ -102,6 +102,24 @@ def plot_sales_by_year(games, charts_dir):
     plt.close(fig)
 
 
+def plot_sales_by_genre(games, charts_dir):
+    """Столбчатая диаграмма: мировые продажи по жанрам."""
+    by_genre = sales_by_category(games, "genre")
+    items = sorted(by_genre.items(), key=lambda item: item[1], reverse=True)
+    genres = [item[0] for item in items]
+    values = [item[1] for item in items]
+
+    fig, ax = plt.subplots(figsize=(10, 5))
+    ax.bar(genres, values)
+    ax.set_title("Мировые продажи по жанрам")
+    ax.set_xlabel("Жанр")
+    ax.set_ylabel("Продажи, млн копий")
+    ax.set_ylim(bottom=0)  # Ось с числами начинается с нуля.
+    plt.setp(ax.get_xticklabels(), rotation=45, ha="right")
+    fig.savefig(charts_dir / "sales_by_genre.png", dpi=160, bbox_inches="tight")
+    plt.close(fig)
+
+
 def build_answers(games):
     """Считает основные показатели и собирает текст для answers.txt."""
     rows_count = count_rows(games)
@@ -148,6 +166,7 @@ def main():
 
     CHARTS_DIR.mkdir(exist_ok=True)
     plot_sales_by_year(games, CHARTS_DIR)
+    plot_sales_by_genre(games, CHARTS_DIR)
 
 
 if __name__ == "__main__":
