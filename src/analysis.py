@@ -136,6 +136,20 @@ def plot_sales_histogram(games, charts_dir):
     plt.close(fig)
 
 
+def plot_na_vs_eu(games, charts_dir):
+    """Диаграмма рассеяния: продажи в Северной Америке и Европе."""
+    na = [game["na_sales"] for game in games]
+    eu = [game["eu_sales"] for game in games]
+
+    fig, ax = plt.subplots(figsize=(8, 6))
+    ax.scatter(na, eu, alpha=0.3, s=12)
+    ax.set_title("Продажи игр в Северной Америке и Европе")
+    ax.set_xlabel("Северная Америка, млн копий")
+    ax.set_ylabel("Европа, млн копий")
+    fig.savefig(charts_dir / "na_vs_eu.png", dpi=160, bbox_inches="tight")
+    plt.close(fig)
+
+
 def build_answers(games):
     """Считает основные показатели и собирает текст для answers.txt."""
     rows_count = count_rows(games)
@@ -184,6 +198,7 @@ def main():
     plot_sales_by_year(games, CHARTS_DIR)
     plot_sales_by_genre(games, CHARTS_DIR)
     plot_sales_histogram(games, CHARTS_DIR)
+    plot_na_vs_eu(games, CHARTS_DIR)
 
 
 if __name__ == "__main__":
