@@ -120,6 +120,22 @@ def plot_sales_by_genre(games, charts_dir):
     plt.close(fig)
 
 
+def plot_sales_histogram(games, charts_dir):
+    """Гистограмма: распределение мировых продаж игр."""
+    values = np.array([game["global_sales"] for game in games])
+    # 62 игры с продажами больше 10 млн копий не помещаем на график,
+    # чтобы была видна форма распределения основной части игр.
+    shown = values[values <= 10]
+
+    fig, ax = plt.subplots(figsize=(10, 5))
+    ax.hist(shown, bins=30, edgecolor="white")
+    ax.set_title("Распределение мировых продаж (игры до 10 млн копий)")
+    ax.set_xlabel("Мировые продажи, млн копий")
+    ax.set_ylabel("Число игр")
+    fig.savefig(charts_dir / "sales_histogram.png", dpi=160, bbox_inches="tight")
+    plt.close(fig)
+
+
 def build_answers(games):
     """Считает основные показатели и собирает текст для answers.txt."""
     rows_count = count_rows(games)
@@ -167,6 +183,7 @@ def main():
     CHARTS_DIR.mkdir(exist_ok=True)
     plot_sales_by_year(games, CHARTS_DIR)
     plot_sales_by_genre(games, CHARTS_DIR)
+    plot_sales_histogram(games, CHARTS_DIR)
 
 
 if __name__ == "__main__":
