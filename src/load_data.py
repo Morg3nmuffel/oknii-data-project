@@ -1,4 +1,4 @@
-"""Чтение CSV-файла с продажами видеоигр."""
+"""Чтение CSV-файла с метеоритами."""
 
 import csv
 import sys
@@ -11,41 +11,45 @@ if hasattr(sys.stdout, "reconfigure"):
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_PATH = BASE_DIR / "data" / "source.csv"
 
-# Числовые столбцы файла: имя в CSV -> имя в словаре.
-SALES_COLUMNS = {
-    "NA_Sales": "na_sales",
-    "EU_Sales": "eu_sales",
-    "JP_Sales": "jp_sales",
-    "Other_Sales": "other_sales",
-    "Global_Sales": "global_sales",
-}
+# Числовые столбцы файла.
+NUMBER_COLUMNS = ("mass", "lat", "long")
 
 
-def load_games(path):
-    """Читает CSV и возвращает список словарей (по одному на игру)."""
-    games = []
+def parse_number(text):
+    """Превращает строку в число, а 'NA' и пустую строку — в None."""
+    text = text.strip()
+    if text in ("", "NA"):
+        return None
+    return float(text)
+
+
+def parse_year(text):
+    """Год в файле — целое число или 'NA'."""
+    value = parse_number(text)
+    if value is None:
+        return None
+    return int(value)
+
+
+def load_meteorites(path):
+    """Читает CSV и возвращает список словарей (по одному на метеорит)."""
+    meteorites = []
     with open(path, newline="", encoding="utf-8-sig") as file:
         reader = csv.DictReader(file)
         for row in reader:
-            # В столбце Year у части строк стоит N/A.
-            year = None
-            if row["Year"] not in ("N/A", ""):
-                year = int(row["Year"])
-
-            game = {
-                "rank": int(row["Rank"]),
-                "name": row["Name"],
-                "platform": row["Platform"],
-                "year": year,
-                "genre": row["Genre"],
-                "publisher": row["Publisher"],
+            meteorite = {
+                "name": row["name"],
+                "name_type": row["name_type"],
+                "class": row["class"],
+                "fall": row["fall"],
+                "year": parse_year(row["year"]),
             }
-            for csv_name, dict_name in SALES_COLUMNS.items():
-                game[dict_name] = float(row[csv_name])
-            games.append(game)
-    return games
+            for column in NUMBER_COLUMNS:
+                meteorite[column] = parse_number(row[column])
+            meteorites.append(meteorite)
+    return meteorites
 
 
 if __name__ == "__main__":
-    games = load_games(DATA_PATH)
-    print("Прочитано строк:", len(games))
+    meteorites = load_meteorites(DATA_PATH)
+    print("Прочитано строк:", len(meteorites))
