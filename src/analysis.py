@@ -52,6 +52,16 @@ def sales_by_year(games):
     return dict(sorted(totals.items()))
 
 
+def sales_outside_na(game):
+    """Продажи за пределами Северной Америки: Global_Sales - NA_Sales."""
+    return game["global_sales"] - game["na_sales"]
+
+
+def average_outside_na(games):
+    """Средние продажи вне Северной Америки на одну игру."""
+    return sum(sales_outside_na(game) for game in games) / len(games)
+
+
 def build_answers(games):
     """Считает основные показатели и собирает текст для answers.txt."""
     rows_count = count_rows(games)
@@ -70,6 +80,19 @@ def build_answers(games):
     for year, value in by_year.items():
         mark = " (максимум)" if year == best_year else ""
         lines.append(f"  {year}: {format_number(value)} млн копий{mark}")
+
+    # Сравнение двух групп: жанры Action и Sports.
+    action = by_genre["Action"]
+    sports = by_genre["Sports"]
+    lines.append(
+        f"Сравнение жанров: Action — {format_number(action)} млн копий, "
+        f"Sports — {format_number(sports)} млн копий"
+    )
+
+    # Число, которого нет в CSV: продажи вне Северной Америки.
+    lines.append(
+        f"Средние продажи вне Северной Америки: {format_number(average_outside_na(games))} млн копий на игру"
+    )
     return "\n".join(lines) + "\n"
 
 
