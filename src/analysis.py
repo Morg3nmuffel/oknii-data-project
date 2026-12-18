@@ -2,7 +2,11 @@
 
 import sys
 
+import matplotlib
 import numpy as np
+
+matplotlib.use("Agg")  # Сохраняем графики в файлы без открытия окна.
+import matplotlib.pyplot as plt
 
 from load_data import BASE_DIR, DATA_PATH, load_games
 
@@ -11,6 +15,7 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
 RESULTS_DIR = BASE_DIR / "results"
+CHARTS_DIR = BASE_DIR / "charts"
 
 
 def format_number(value, digits=2):
@@ -82,6 +87,21 @@ def numpy_part(games):
     print(table[:3, :2])
 
 
+def plot_sales_by_year(games, charts_dir):
+    """Линейный график: мировые продажи по годам."""
+    by_year = sales_by_year(games)
+    years = list(by_year.keys())
+    values = list(by_year.values())
+
+    fig, ax = plt.subplots(figsize=(10, 5))
+    ax.plot(years, values, marker="o", markersize=4, linewidth=1.5)
+    ax.set_title("Мировые продажи видеоигр по годам")
+    ax.set_xlabel("Год")
+    ax.set_ylabel("Продажи, млн копий")
+    fig.savefig(charts_dir / "sales_by_year.png", dpi=160, bbox_inches="tight")
+    plt.close(fig)
+
+
 def build_answers(games):
     """Считает основные показатели и собирает текст для answers.txt."""
     rows_count = count_rows(games)
@@ -125,6 +145,9 @@ def main():
     (RESULTS_DIR / "answers.txt").write_text(text, encoding="utf-8")
 
     numpy_part(games)
+
+    CHARTS_DIR.mkdir(exist_ok=True)
+    plot_sales_by_year(games, CHARTS_DIR)
 
 
 if __name__ == "__main__":
