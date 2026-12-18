@@ -2,6 +2,8 @@
 
 import sys
 
+import numpy as np
+
 from load_data import BASE_DIR, DATA_PATH, load_games
 
 # Чтобы русский текст правильно выводился в консоли Windows.
@@ -62,6 +64,24 @@ def average_outside_na(games):
     return sum(sales_outside_na(game) for game in games) / len(games)
 
 
+def numpy_part(games):
+    """Небольшой блок с NumPy: массив продаж и таблица из двух столбцов."""
+    values = np.array([game["global_sales"] for game in games])
+
+    print("\n--- NumPy ---")
+    print("Форма массива:", values.shape)
+    print("Среднее и максимум:", round(values.mean(), 3), values.max())
+
+    above_average = values[values > values.mean()]
+    print("Значений выше среднего:", len(above_average))
+
+    # Таблица из двух числовых столбцов: продажи в Северной Америке и Европе.
+    table = np.array([[game["na_sales"], game["eu_sales"]] for game in games])
+    print("Форма таблицы:", table.shape)
+    print("Первые три строки и два столбца:")
+    print(table[:3, :2])
+
+
 def build_answers(games):
     """Считает основные показатели и собирает текст для answers.txt."""
     rows_count = count_rows(games)
@@ -103,6 +123,8 @@ def main():
     text = build_answers(games)
     print(text, end="")
     (RESULTS_DIR / "answers.txt").write_text(text, encoding="utf-8")
+
+    numpy_part(games)
 
 
 if __name__ == "__main__":
